@@ -1,0 +1,42 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: payment-service
+
+  datasource:
+    url: jdbc:mysql://localhost:3306/payment_db
+    username: root
+    password: vvvvssss
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  kafka:
+    bootstrap-servers: localhost:9092
+
+services:
+  order:
+    url: http://localhost:8083
+
+app:
+  kafka:
+    topics:
+      payment-requested: payment-requested
+      payment-completed: payment-completed
+      payment-failed: payment-failed
+
+  outbox:
+    retry-delay: 5000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

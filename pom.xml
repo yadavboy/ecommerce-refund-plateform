@@ -27,6 +27,7 @@
         <module>member-service</module>
         <module>product-service</module>
         <module>order-service</module>
+        <module>payment-service</module>
     </modules>
 
     <!-- Spring Boot dependency version management -->
