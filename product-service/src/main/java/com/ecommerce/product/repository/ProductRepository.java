@@ -8,9 +8,13 @@ import java.util.List;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
-    /** Retrieves products by their current status. */
+    /**
+     * Retrieves products by their current status.
+     */
     List<Product> findByStatus(ProductStatus status);
 
-    /** Checks whether a product name already exists. */
+    /**
+     * Checks whether a product name already exists.
+     */
     boolean existsByProductNameIgnoreCase(String productName);
 }

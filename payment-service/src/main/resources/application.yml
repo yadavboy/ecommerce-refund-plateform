@@ -6,7 +6,7 @@ spring:
     name: payment-service
 
   datasource:
-    url: jdbc:mysql://localhost:3306/payment_db
+    url: jdbc:mysql://localhost:3306/payment_db?connectionTimeZone=UTC
     username: root
     password: vvvvssss
 
@@ -17,6 +17,8 @@ spring:
     properties:
       hibernate:
         format_sql: true
+        jdbc:
+          time_zone: UTC
 
   kafka:
     bootstrap-servers: localhost:9092

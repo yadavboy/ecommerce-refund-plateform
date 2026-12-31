@@ -7,7 +7,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.Map;
 
 @RestControllerAdvice
@@ -61,7 +61,7 @@ public class GlobalExceptionHandler {
     private ResponseEntity<?> buildResponse(HttpStatus status, String message) {
 
         return ResponseEntity.status(status).body(Map.of(
-                "timestamp", LocalDateTime.now(),
+                "timestamp", Instant.now(),
                 "status", status.value(),
                 "error", status.getReasonPhrase(),
                 "message", message

@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "products")
@@ -36,16 +36,30 @@ public class Product {
     @Column(nullable = false, length = 30)
     private ProductStatus status;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(
+            name = "product_created_at",
+            nullable = false,
+            updatable = false,
+            columnDefinition = "TIMESTAMP(6)"
+    )
+    private Instant productCreatedAt;
 
-    @Column
-    private LocalDateTime updatedAt;
+    @Column(
+            name = "product_updated_at",
+            columnDefinition = "TIMESTAMP(6)"
+    )
+    private Instant productUpdatedAt;
 
-    /** Sets default status and timestamps before inserting a product. */
+    /**
+     * Sets default status and timestamps before inserting a product.
+     */
     @PrePersist
     public void prePersist() {
-        this.createdAt = LocalDateTime.now();
+
+        Instant now = Instant.now();
+
+        this.productCreatedAt = now;
+        this.productUpdatedAt = now;
 
         if (this.status == null) {
             this.status = availableQuantity != null && availableQuantity > 0
@@ -54,9 +68,11 @@ public class Product {
         }
     }
 
-    /** Updates the modification timestamp before updating a product. */
+    /**
+     * Updates the modification timestamp before updating a product.
+     */
     @PreUpdate
     public void preUpdate() {
-        this.updatedAt = LocalDateTime.now();
+        this.productUpdatedAt = Instant.now();
     }
 }

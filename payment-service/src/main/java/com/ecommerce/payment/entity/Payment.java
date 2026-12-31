@@ -7,17 +7,17 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(
-    name = "payments",
-    uniqueConstraints = {
-        @UniqueConstraint(
-            name = "uk_payment_order_id",
-            columnNames = "order_id"
-        )
-    }
+        name = "payments",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_payment_order_id",
+                        columnNames = "order_id"
+                )
+        }
 )
 @Getter
 @Setter
@@ -53,24 +53,28 @@ public class Payment {
     @Column(length = 500)
     private String failureReason;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    // Records when payment initiation was persisted.
+    @Column(nullable = false, updatable = false, columnDefinition = "TIMESTAMP(6)")
+    private Instant paymentInitiatedAt;
 
-    private LocalDateTime updatedAt;
+    // Records when payment successfully completed.
+    @Column(columnDefinition = "TIMESTAMP(6)")
+    private Instant paymentCompletedAt;
 
-    /** Initializes payment status and creation timestamp. */
+    // Records when payment failed.
+    @Column(columnDefinition = "TIMESTAMP(6)")
+    private Instant paymentFailedAt;
+
+    /**
+     * Initializes payment status and initiation timestamp.
+     */
     @PrePersist
     public void prePersist() {
-        this.createdAt = LocalDateTime.now();
+
+        this.paymentInitiatedAt = Instant.now();
 
         if (this.status == null) {
             this.status = PaymentStatus.PENDING;
         }
-    }
-
-    /** Updates payment modification timestamp. */
-    @PreUpdate
-    public void preUpdate() {
-        this.updatedAt = LocalDateTime.now();
     }
 }

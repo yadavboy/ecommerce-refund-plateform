@@ -5,7 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -48,7 +48,7 @@ public class GlobalExceptionHandler {
                 errors.put(error.getField(), error.getDefaultMessage()));
 
         Map<String, Object> response = new HashMap<>();
-        response.put("timestamp", LocalDateTime.now());
+        response.put("timestamp", Instant.now());
         response.put("status", HttpStatus.BAD_REQUEST.value());
         response.put("error", "Validation Failed");
         response.put("messages", errors);
@@ -62,7 +62,7 @@ public class GlobalExceptionHandler {
 
         Map<String, Object> error = new HashMap<>();
 
-        error.put("timestamp", LocalDateTime.now());
+        error.put("timestamp", Instant.now());
         error.put("status", status.value());
         error.put("error", status.getReasonPhrase());
         error.put("message", message);

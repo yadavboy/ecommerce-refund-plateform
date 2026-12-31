@@ -3,7 +3,7 @@ package com.ecommerce.payment.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * Tracks successfully processed Kafka events to prevent duplicate processing.
@@ -39,7 +39,7 @@ public class ProcessedEvent {
     private Long aggregateId;
 
     @Column(nullable = false)
-    private LocalDateTime processedAt;
+    private Instant processedAt;
 
     /**
      * Sets the processing timestamp before persistence.
@@ -47,7 +47,7 @@ public class ProcessedEvent {
     @PrePersist
     public void prePersist() {
         if (this.processedAt == null) {
-            this.processedAt = LocalDateTime.now();
+            this.processedAt = Instant.now();
         }
     }
 }

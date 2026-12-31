@@ -75,6 +75,9 @@ public class MemberServiceImpl implements MemberService {
         return mapToResponse(memberRepository.save(member));
     }
 
+    /**
+     * Retrieves a member by ID or throws an exception when not found.
+     */
     private Member getMemberEntity(Long memberId) {
 
         return memberRepository.findById(memberId)
@@ -82,6 +85,9 @@ public class MemberServiceImpl implements MemberService {
                         new MemberNotFoundException(memberId));
     }
 
+    /**
+     * Converts Member entity into MemberResponse DTO.
+     */
     private MemberResponse mapToResponse(Member member) {
 
         return MemberResponse.builder()
@@ -91,7 +97,8 @@ public class MemberServiceImpl implements MemberService {
                 .email(member.getEmail())
                 .mobileNumber(member.getMobileNumber())
                 .status(member.getStatus())
-                .createdAt(member.getCreatedAt())
+                .memberCreatedAt(member.getMemberCreatedAt())
+                .memberUpdatedAt(member.getMemberUpdatedAt())
                 .build();
     }
 }

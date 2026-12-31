@@ -3,7 +3,7 @@ package com.ecommerce.payment.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * Stores events that must be reliably published to Kafka.
@@ -61,10 +61,17 @@ public class OutboxEvent {
     @Column(length = 1000)
     private String lastError;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    // Records when the event was saved in the Outbox.
+    @Column(nullable = false, updatable = false, columnDefinition = "TIMESTAMP(6)")
+    private Instant eventCreatedAt;
 
-    private LocalDateTime publishedAt;
+    // Records the most recent Kafka publishing attempt.
+    @Column(columnDefinition = "TIMESTAMP(6)")
+    private Instant lastAttemptAt;
+
+    // Records when Kafka acknowledged successful publishing.
+    @Column(columnDefinition = "TIMESTAMP(6)")
+    private Instant publishedAt;
 
     /**
      * Initializes default Outbox values before persistence.
@@ -72,7 +79,7 @@ public class OutboxEvent {
     @PrePersist
     public void prePersist() {
 
-        this.createdAt = LocalDateTime.now();
+        this.eventCreatedAt = Instant.now();
 
         if (this.status == null) {
             this.status = "NEW";

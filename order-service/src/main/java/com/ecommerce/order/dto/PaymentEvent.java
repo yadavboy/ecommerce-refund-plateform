@@ -3,7 +3,7 @@ package com.ecommerce.order.dto;
 import lombok.Data;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * Represents a payment result event received from Payment Service.
@@ -17,6 +17,6 @@ public class PaymentEvent {
     private BigDecimal amount;
     private String paymentMethod;
     private String status;
-    private LocalDateTime eventTime;
+    private Instant eventTime;
     private String failureReason;
 }

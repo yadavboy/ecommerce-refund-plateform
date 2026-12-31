@@ -6,17 +6,16 @@ spring:
     name: order-service
 
   datasource:
-    url: jdbc:mysql://localhost:3306/order_db
+    url: jdbc:mysql://localhost:3306/order_db?connectionTimeZone=UTC
     username: root
     password: vvvvssss
 
   jpa:
-    hibernate:
-      ddl-auto: update
-    show-sql: true
     properties:
       hibernate:
         format_sql: true
+        jdbc:
+          time_zone: UTC
 
   kafka:
     bootstrap-servers: localhost:9092

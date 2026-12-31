@@ -9,7 +9,8 @@ import java.util.Optional;
 public interface OutboxEventRepository
         extends JpaRepository<OutboxEvent, Long> {
 
-    List<OutboxEvent> findTop50ByStatusOrderByCreatedAtAsc(String status);
+    // Retrieves pending events in the order they were created.
+    List<OutboxEvent> findTop50ByStatusOrderByEventCreatedAtAsc(String status);
 
     Optional<OutboxEvent> findByEventId(String eventId);
 

@@ -24,7 +24,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -112,7 +112,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .amount(payment.getAmount())
                 .paymentMethod(payment.getPaymentMethod())
                 .status(PaymentStatus.PENDING)
-                .eventTime(LocalDateTime.now())
+                .eventTime(Instant.now())
                 .build();
 
         // Step 6: Serialize event into JSON.
@@ -212,8 +212,9 @@ public class PaymentServiceImpl implements PaymentService {
                 .status(payment.getStatus())
                 .transactionReference(payment.getTransactionReference())
                 .failureReason(payment.getFailureReason())
-                .createdAt(payment.getCreatedAt())
-                .updatedAt(payment.getUpdatedAt())
+                .paymentInitiatedAt(payment.getPaymentInitiatedAt())
+                .paymentCompletedAt(payment.getPaymentCompletedAt())
+                .paymentFailedAt(payment.getPaymentFailedAt())
                 .build();
     }
 }

@@ -1,0 +1,354 @@
+-- E-COMMERCE ORDER & REFUND MANAGEMENT SYSTEM
+-- =====================================================
+-- DATABASE AND TABLE CREATION SCRIPT
+-- =====================================================
+
+-- =====================================================
+-- 1. MEMBER SERVICE
+-- =====================================================
+
+CREATE DATABASE IF NOT EXISTS member_db;
+
+USE member_db;
+
+CREATE TABLE IF NOT EXISTS members (
+    member_id BIGINT NOT NULL AUTO_INCREMENT,
+    first_name VARCHAR(100) NOT NULL,
+    last_name VARCHAR(100) NOT NULL,
+    email VARCHAR(150) NOT NULL,
+    mobile_number VARCHAR(20),
+    status VARCHAR(30) NOT NULL DEFAULT 'ACTIVE',
+    member_created_at TIMESTAMP(6) NOT NULL,
+    member_updated_at TIMESTAMP(6) NULL,
+
+    PRIMARY KEY (member_id),
+    UNIQUE KEY uk_member_email (email)
+);
+
+
+-- =====================================================
+-- 2. PRODUCT SERVICE
+-- =====================================================
+
+CREATE DATABASE IF NOT EXISTS product_db;
+
+USE product_db;
+
+CREATE TABLE IF NOT EXISTS products (
+    product_id BIGINT NOT NULL AUTO_INCREMENT,
+    product_name VARCHAR(150) NOT NULL,
+    description VARCHAR(500),
+    price DECIMAL(12,2) NOT NULL,
+    available_quantity INT NOT NULL,
+    status VARCHAR(30) NOT NULL,
+    product_created_at TIMESTAMP(6) NOT NULL,
+    product_updated_at TIMESTAMP(6) NULL,
+
+    PRIMARY KEY (product_id),
+    UNIQUE KEY uk_product_name (product_name)
+);
+
+
+-- =====================================================
+-- 3. ORDER SERVICE
+-- =====================================================
+
+CREATE DATABASE IF NOT EXISTS order_db;
+
+USE order_db;
+
+CREATE TABLE IF NOT EXISTS customer_orders (
+    order_id BIGINT NOT NULL AUTO_INCREMENT,
+    member_id BIGINT NOT NULL,
+    total_amount DECIMAL(14,2) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+
+    order_created_at TIMESTAMP(6) NOT NULL,
+    order_confirmed_at TIMESTAMP(6) NULL,
+    order_cancelled_at TIMESTAMP(6) NULL,
+    order_completed_at TIMESTAMP(6) NULL,
+
+    PRIMARY KEY (order_id),
+    INDEX idx_order_member_id (member_id),
+    INDEX idx_order_status (status)
+);
+
+
+CREATE TABLE IF NOT EXISTS order_items (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    order_id BIGINT NOT NULL,
+    product_id BIGINT NOT NULL,
+    quantity INT NOT NULL,
+    unit_price DECIMAL(12,2) NOT NULL,
+    subtotal DECIMAL(14,2) NOT NULL,
+
+    PRIMARY KEY (id),
+
+    INDEX idx_order_items_order_id (order_id),
+    INDEX idx_order_items_product_id (product_id),
+
+    CONSTRAINT fk_order_items_customer_order
+        FOREIGN KEY (order_id)
+        REFERENCES customer_orders(order_id)
+        ON DELETE CASCADE
+);
+
+
+-- =====================================================
+-- 4. PAYMENT SERVICE
+-- =====================================================
+
+CREATE DATABASE IF NOT EXISTS payment_db;
+
+USE payment_db;
+
+CREATE TABLE IF NOT EXISTS payments (
+    payment_id BIGINT NOT NULL AUTO_INCREMENT,
+    order_id BIGINT NOT NULL,
+    member_id BIGINT NOT NULL,
+    amount DECIMAL(14,2) NOT NULL,
+    payment_method VARCHAR(30) NOT NULL,
+    status VARCHAR(30) NOT NULL,
+
+    transaction_reference VARCHAR(100),
+    failure_reason VARCHAR(500),
+
+    payment_initiated_at TIMESTAMP(6) NOT NULL,
+    payment_completed_at TIMESTAMP(6) NULL,
+    payment_failed_at TIMESTAMP(6) NULL,
+
+    PRIMARY KEY (payment_id),
+
+    UNIQUE KEY uk_payment_order_id (order_id),
+    UNIQUE KEY uk_payment_transaction_reference (transaction_reference)
+);
+
+
+-- =====================================================
+-- 5. PAYMENT OUTBOX EVENTS
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS outbox_events (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+
+    event_id VARCHAR(100) NOT NULL,
+    aggregate_type VARCHAR(100) NOT NULL,
+    aggregate_id BIGINT NOT NULL,
+    event_type VARCHAR(100) NOT NULL,
+    topic VARCHAR(255) NOT NULL,
+
+    payload JSON NOT NULL,
+
+    status VARCHAR(30) NOT NULL,
+    retry_count INT NOT NULL DEFAULT 0,
+    last_error VARCHAR(1000),
+
+    event_created_at TIMESTAMP(6) NOT NULL,
+    last_attempt_at TIMESTAMP(6) NULL,
+    published_at TIMESTAMP(6) NULL,
+
+    PRIMARY KEY (id),
+
+    UNIQUE KEY uk_outbox_event_id (event_id),
+    UNIQUE KEY uk_outbox_aggregate_event (aggregate_id, event_type),
+
+    INDEX idx_outbox_status_created (status, event_created_at)
+);
+
+
+-- =====================================================
+-- 6. PAYMENT PROCESSED EVENTS
+-- =====================================================
+
+CREATE TABLE IF NOT EXISTS processed_events (
+    id BIGINT NOT NULL AUTO_INCREMENT,
+    event_id VARCHAR(100) NOT NULL,
+    processed_at DATETIME(6) NOT NULL,
+
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_processed_event_id (event_id)
+);
+
+
+-- =====================================================
+-- END OF SCRIPT
+-- =====================================================
+
+--SELECT QUERIES
+
+
+-- =====================================================
+-- E-COMMERCE REFUND PLATFORM
+-- Display all timestamps in IST (UTC + 05:30)
+-- Original database column names are preserved.
+-- =====================================================
+
+-- Set session timezone to UTC for predictable conversion.
+SET time_zone = '+00:00';
+
+
+-- =====================================================
+-- 1. MEMBER SERVICE
+-- =====================================================
+
+SELECT
+    member_id,
+    first_name,
+    last_name,
+    email,
+    mobile_number,
+    status,
+    DATE_FORMAT(
+        CONVERT_TZ(member_created_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS member_created_at,
+    DATE_FORMAT(
+        CONVERT_TZ(member_updated_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS member_updated_at
+FROM member_db.members
+ORDER BY member_id DESC;
+
+
+-- =====================================================
+-- 2. PRODUCT SERVICE
+-- =====================================================
+
+SELECT
+    product_id,
+    product_name,
+    description,
+    price,
+    available_quantity,
+    status,
+    DATE_FORMAT(
+        CONVERT_TZ(product_created_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS product_created_at,
+    DATE_FORMAT(
+        CONVERT_TZ(product_updated_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS product_updated_at
+FROM product_db.products
+ORDER BY product_id DESC;
+
+
+-- =====================================================
+-- 3. ORDER SERVICE - ORDERS
+-- =====================================================
+
+SELECT
+    order_id,
+    member_id,
+    total_amount,
+    status,
+    DATE_FORMAT(
+        CONVERT_TZ(order_created_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS order_created_at,
+    DATE_FORMAT(
+        CONVERT_TZ(order_confirmed_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS order_confirmed_at,
+    DATE_FORMAT(
+        CONVERT_TZ(order_cancelled_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS order_cancelled_at,
+    DATE_FORMAT(
+        CONVERT_TZ(order_completed_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS order_completed_at
+FROM order_db.customer_orders
+ORDER BY order_id DESC;
+
+
+-- =====================================================
+-- 4. ORDER SERVICE - ORDER ITEMS
+-- No timestamp columns currently configured.
+-- =====================================================
+
+SELECT *
+FROM order_db.order_items
+ORDER BY order_id DESC;
+
+
+-- =====================================================
+-- 5. PAYMENT SERVICE - PAYMENTS
+-- =====================================================
+
+SELECT
+    payment_id,
+    order_id,
+    member_id,
+    amount,
+    payment_method,
+    status,
+    transaction_reference,
+    failure_reason,
+    DATE_FORMAT(
+        CONVERT_TZ(payment_initiated_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS payment_initiated_at,
+    DATE_FORMAT(
+        CONVERT_TZ(payment_completed_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS payment_completed_at,
+    DATE_FORMAT(
+        CONVERT_TZ(payment_failed_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS payment_failed_at
+FROM payment_db.payments
+ORDER BY payment_id DESC;
+
+
+-- =====================================================
+-- 6. PAYMENT SERVICE - OUTBOX EVENTS
+-- =====================================================
+
+SELECT
+    id,
+    event_id,
+    aggregate_type,
+    aggregate_id,
+    event_type,
+    topic,
+    payload,
+    status,
+    retry_count,
+    last_error,
+    DATE_FORMAT(
+        CONVERT_TZ(event_created_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS event_created_at,
+    DATE_FORMAT(
+        CONVERT_TZ(last_attempt_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS last_attempt_at,
+    DATE_FORMAT(
+        CONVERT_TZ(published_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS published_at
+FROM payment_db.outbox_events
+ORDER BY id DESC;
+
+
+-- =====================================================
+-- 7. PAYMENT SERVICE - PROCESSED EVENTS
+-- =====================================================
+
+SELECT
+    id,
+    event_id,
+    event_type,
+    aggregate_id,
+    DATE_FORMAT(
+        CONVERT_TZ(processed_at, '+00:00', '+05:30'),
+        '%Y-%m-%d %H:%i:%s.%f'
+    ) AS processed_at
+FROM payment_db.processed_events
+ORDER BY id DESC;
+
+
+-- =====================================================
+-- END OF SCRIPT
+-- =====================================================

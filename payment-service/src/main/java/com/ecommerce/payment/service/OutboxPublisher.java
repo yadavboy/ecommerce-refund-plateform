@@ -6,12 +6,11 @@ import com.ecommerce.payment.repository.OutboxEventRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -24,9 +23,6 @@ public class OutboxPublisher {
     private final KafkaTemplate<String, PaymentEvent> kafkaTemplate;
     private final ObjectMapper objectMapper;
 
-    @Value("${app.outbox.retry-delay:5000}")
-    private long retryDelay;
-
     /**
      * Periodically retrieves unpublished events and sends them to Kafka.
      */
@@ -35,7 +31,7 @@ public class OutboxPublisher {
 
         List<OutboxEvent> events =
                 outboxEventRepository
-                        .findTop50ByStatusOrderByCreatedAtAsc("NEW");
+                        .findTop50ByStatusOrderByEventCreatedAtAsc("NEW");
 
         for (OutboxEvent outboxEvent : events) {
             publishEvent(outboxEvent);
@@ -46,6 +42,9 @@ public class OutboxPublisher {
      * Publishes an individual Outbox event and updates its status.
      */
     private void publishEvent(OutboxEvent outboxEvent) {
+
+        // Record the latest publishing attempt.
+        outboxEvent.setLastAttemptAt(Instant.now());
 
         try {
             PaymentEvent event = objectMapper.readValue(
@@ -61,7 +60,7 @@ public class OutboxPublisher {
 
             // Mark event as published only after broker acknowledgement.
             outboxEvent.setStatus("PUBLISHED");
-            outboxEvent.setPublishedAt(LocalDateTime.now());
+            outboxEvent.setPublishedAt(Instant.now());
             outboxEvent.setLastError(null);
 
             outboxEventRepository.save(outboxEvent);

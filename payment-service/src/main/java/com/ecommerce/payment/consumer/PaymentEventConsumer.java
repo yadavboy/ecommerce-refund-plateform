@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.UUID;
 
 /**
@@ -93,23 +93,30 @@ public class PaymentEventConsumer {
         }
 
         // Step 5: Simulate payment gateway response.
+        Instant paymentResultTime = Instant.now();
+
         if (payment.getAmount().compareTo(PAYMENT_LIMIT) < 0) {
 
             payment.setStatus(PaymentStatus.SUCCESS);
-
             payment.setTransactionReference(
                     "TXN-" + UUID.randomUUID()
             );
-
             payment.setFailureReason(null);
+
+            // Record the successful payment completion time.
+            payment.setPaymentCompletedAt(paymentResultTime);
+            payment.setPaymentFailedAt(null);
 
         } else {
 
             payment.setStatus(PaymentStatus.FAILED);
-
             payment.setFailureReason(
                     "Payment rejected by simulated gateway"
             );
+
+            // Record the payment failure time.
+            payment.setPaymentFailedAt(paymentResultTime);
+            payment.setPaymentCompletedAt(null);
         }
 
         paymentRepository.save(payment);
@@ -118,7 +125,7 @@ public class PaymentEventConsumer {
         saveProcessedEvent(event);
 
         // Step 7: Create payment result event in Outbox.
-        savePaymentResultOutboxEvent(payment);
+        savePaymentResultOutboxEvent(payment, paymentResultTime);
 
         log.info(
                 "Payment processed successfully. PaymentId={}, Status={}, EventId={}",
@@ -137,7 +144,7 @@ public class PaymentEventConsumer {
                 .eventId(event.getEventId())
                 .eventType("PAYMENT_REQUESTED")
                 .aggregateId(event.getPaymentId())
-                .processedAt(LocalDateTime.now())
+                .processedAt(java.time.Instant.now())
                 .build();
 
         processedEventRepository.save(processedEvent);
@@ -146,7 +153,9 @@ public class PaymentEventConsumer {
     /**
      * Creates an Outbox record for the final payment result.
      */
-    private void savePaymentResultOutboxEvent(Payment payment) {
+    private void savePaymentResultOutboxEvent(
+            Payment payment,
+            Instant paymentResultTime) {
 
         boolean successful =
                 payment.getStatus() == PaymentStatus.SUCCESS;
@@ -168,7 +177,7 @@ public class PaymentEventConsumer {
                 .paymentMethod(payment.getPaymentMethod())
                 .status(payment.getStatus())
                 .failureReason(payment.getFailureReason())
-                .eventTime(LocalDateTime.now())
+                .eventTime(paymentResultTime)
                 .build();
 
         String payload;

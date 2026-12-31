@@ -4,7 +4,7 @@ import com.ecommerce.member.enums.MemberStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Entity
 @Table(name = "members")
@@ -35,15 +35,40 @@ public class Member {
     @Column(nullable = false)
     private MemberStatus status;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    @Column(
+            name = "member_created_at",
+            nullable = false,
+            updatable = false,
+            columnDefinition = "TIMESTAMP(6)"
+    )
+    private Instant memberCreatedAt;
 
+    @Column(
+            name = "member_updated_at",
+            columnDefinition = "TIMESTAMP(6)"
+    )
+    private Instant memberUpdatedAt;
+
+    /**
+     * Initializes member timestamps before inserting a new member.
+     */
     @PrePersist
     public void prePersist() {
-        this.createdAt = LocalDateTime.now();
+        Instant now = Instant.now();
+
+        this.memberCreatedAt = now;
+        this.memberUpdatedAt = now;
 
         if (this.status == null) {
             this.status = MemberStatus.ACTIVE;
         }
+    }
+
+    /**
+     * Updates the last modified timestamp before updating a member.
+     */
+    @PreUpdate
+    public void preUpdate() {
+        this.memberUpdatedAt = Instant.now();
     }
 }

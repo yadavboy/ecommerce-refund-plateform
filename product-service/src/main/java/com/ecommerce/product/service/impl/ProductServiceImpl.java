@@ -23,7 +23,9 @@ public class ProductServiceImpl implements ProductService {
 
     private final ProductRepository productRepository;
 
-    /** Registers a new product. */
+    /**
+     * Registers a new product.
+     */
     @Override
     public ProductResponse createProduct(ProductRequest request) {
 
@@ -44,7 +46,9 @@ public class ProductServiceImpl implements ProductService {
         return mapToResponse(productRepository.save(product));
     }
 
-    /** Retrieves product details using product ID. */
+    /**
+     * Retrieves product details using product ID.
+     */
     @Override
     @Transactional(readOnly = true)
     public ProductResponse getProduct(Long productId) {
@@ -53,7 +57,9 @@ public class ProductServiceImpl implements ProductService {
         return mapToResponse(product);
     }
 
-    /** Retrieves all products. */
+    /**
+     * Retrieves all products.
+     */
     @Override
     @Transactional(readOnly = true)
     public List<ProductResponse> getAllProducts() {
@@ -64,7 +70,9 @@ public class ProductServiceImpl implements ProductService {
                 .toList();
     }
 
-    /** Updates existing product information. */
+    /**
+     * Updates existing product information.
+     */
     @Override
     public ProductResponse updateProduct(Long productId, ProductRequest request) {
 
@@ -84,7 +92,9 @@ public class ProductServiceImpl implements ProductService {
         return mapToResponse(productRepository.save(product));
     }
 
-    /** Updates the status of an existing product. */
+    /**
+     * Updates the status of an existing product.
+     */
     @Override
     public ProductResponse updateProductStatus(Long productId, ProductStatus status) {
 
@@ -95,7 +105,9 @@ public class ProductServiceImpl implements ProductService {
         return mapToResponse(productRepository.save(product));
     }
 
-    /** Checks whether the requested product quantity is available. */
+    /**
+     * Checks whether the requested product quantity is available.
+     */
     @Override
     @Transactional(readOnly = true)
     public boolean checkAvailability(Long productId, Integer quantity) {
@@ -106,14 +118,18 @@ public class ProductServiceImpl implements ProductService {
                 && product.getAvailableQuantity() >= quantity;
     }
 
-    /** Retrieves a product or throws an exception when it does not exist. */
+    /**
+     * Retrieves a product or throws an exception when it does not exist.
+     */
     private Product getProductEntity(Long productId) {
 
         return productRepository.findById(productId)
                 .orElseThrow(() -> new ProductNotFoundException(productId));
     }
 
-    /** Converts a product entity into its response DTO. */
+    /**
+     * Converts a product entity into its response DTO.
+     */
     private ProductResponse mapToResponse(Product product) {
 
         return ProductResponse.builder()
@@ -123,8 +139,8 @@ public class ProductServiceImpl implements ProductService {
                 .price(product.getPrice())
                 .availableQuantity(product.getAvailableQuantity())
                 .status(product.getStatus())
-                .createdAt(product.getCreatedAt())
-                .updatedAt(product.getUpdatedAt())
+                .productCreatedAt(product.getProductCreatedAt())
+                .productUpdatedAt(product.getProductUpdatedAt())
                 .build();
     }
 }

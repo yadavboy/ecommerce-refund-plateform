@@ -14,12 +14,10 @@ import com.ecommerce.order.exception.OrderNotFoundException;
 import com.ecommerce.order.exception.ServiceCommunicationException;
 import com.ecommerce.order.repository.OrderRepository;
 import com.ecommerce.order.service.OrderService;
-import org.springframework.transaction.annotation.Transactional;
-
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
-
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.HashSet;
@@ -34,7 +32,9 @@ public class OrderServiceImpl implements OrderService {
     private final MemberServiceClient memberServiceClient;
     private final ProductServiceClient productServiceClient;
 
-    /** Creates an order after validating member and product details. */
+    /**
+     * Creates an order after validating member and product details.
+     */
     @Override
     public OrderResponse createOrder(OrderRequest request) {
 
@@ -124,7 +124,9 @@ public class OrderServiceImpl implements OrderService {
         }
     }
 
-    /** Retrieves order details using order ID. */
+    /**
+     * Retrieves order details using order ID.
+     */
     @Override
     @Transactional(readOnly = true)
     public OrderResponse getOrder(Long orderId) {
@@ -135,19 +137,23 @@ public class OrderServiceImpl implements OrderService {
         return mapToResponse(order);
     }
 
-    /** Retrieves all orders placed by a member. */
+    /**
+     * Retrieves all orders placed by a member.
+     */
     @Override
     @Transactional(readOnly = true)
-    //This keeps the JPA session open while mapping lazy-loaded order items into the response.
     public List<OrderResponse> getOrdersByMember(Long memberId) {
 
+        // Keeps the JPA session open while mapping lazy-loaded order items.
         return orderRepository.findByMemberId(memberId)
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
     }
 
-    /** Converts an order entity into its response DTO. */
+    /**
+     * Converts an order entity into its response DTO.
+     */
     private OrderResponse mapToResponse(Order order) {
 
         List<OrderResponse.OrderItemResponse> items =
@@ -167,7 +173,10 @@ public class OrderServiceImpl implements OrderService {
                 .memberId(order.getMemberId())
                 .totalAmount(order.getTotalAmount())
                 .status(order.getStatus())
-                .createdAt(order.getCreatedAt())
+                .orderCreatedAt(order.getOrderCreatedAt())
+                .orderConfirmedAt(order.getOrderConfirmedAt())
+                .orderCancelledAt(order.getOrderCancelledAt())
+                .orderCompletedAt(order.getOrderCompletedAt())
                 .items(items)
                 .build();
     }

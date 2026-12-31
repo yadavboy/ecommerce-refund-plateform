@@ -7,7 +7,7 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Getter
 @Builder
@@ -21,6 +21,13 @@ public class PaymentResponse {
     private PaymentStatus status;
     private String transactionReference;
     private String failureReason;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+
+    // Time when payment initiation was persisted.
+    private Instant paymentInitiatedAt;
+
+    // Time when payment successfully completed.
+    private Instant paymentCompletedAt;
+
+    // Time when payment failed.
+    private Instant paymentFailedAt;
 }

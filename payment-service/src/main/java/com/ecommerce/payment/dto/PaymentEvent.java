@@ -5,7 +5,7 @@ import com.ecommerce.payment.enums.PaymentStatus;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 /**
  * Represents a payment-related event exchanged through Kafka.
@@ -34,7 +34,8 @@ public class PaymentEvent {
 
     private PaymentStatus status;
 
-    private LocalDateTime eventTime;
+    // Actual time when this payment event occurred.
+    private Instant eventTime;
 
     private String failureReason;
 }

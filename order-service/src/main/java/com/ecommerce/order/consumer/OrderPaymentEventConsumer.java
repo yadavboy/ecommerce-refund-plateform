@@ -10,6 +10,8 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+
 @Component
 @RequiredArgsConstructor
 @Slf4j
@@ -48,7 +50,8 @@ public class OrderPaymentEventConsumer {
     }
 
     /**
-     * Updates order status while preventing duplicate or conflicting updates.
+     * Updates order status and its corresponding lifecycle timestamp
+     * while preventing duplicate or conflicting updates.
      */
     private void updateOrderStatus(
             PaymentEvent event,
@@ -79,13 +82,23 @@ public class OrderPaymentEventConsumer {
             return;
         }
 
+        Instant transitionTime = Instant.now();
+
         order.setStatus(targetStatus);
+
+        if (targetStatus == OrderStatus.CONFIRMED) {
+            order.setOrderConfirmedAt(transitionTime);
+        } else if (targetStatus == OrderStatus.CANCELLED) {
+            order.setOrderCancelledAt(transitionTime);
+        }
+
         orderRepository.save(order);
 
         log.info(
-                "Order {} updated successfully to {}",
+                "Order {} updated successfully to {} at {}",
                 order.getOrderId(),
-                targetStatus
+                targetStatus,
+                transitionTime
         );
     }
 }

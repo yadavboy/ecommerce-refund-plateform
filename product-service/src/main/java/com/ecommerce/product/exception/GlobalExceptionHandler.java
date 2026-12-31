@@ -5,14 +5,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    /** Handles requests for products that do not exist. */
+    /**
+     * Handles requests for products that do not exist.
+     */
     @ExceptionHandler(ProductNotFoundException.class)
     public ResponseEntity<Map<String, Object>> handleProductNotFound(
             ProductNotFoundException ex) {
@@ -20,7 +22,9 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
-    /** Handles duplicate product registration requests. */
+    /**
+     * Handles duplicate product registration requests.
+     */
     @ExceptionHandler(DuplicateProductException.class)
     public ResponseEntity<Map<String, Object>> handleDuplicateProduct(
             DuplicateProductException ex) {
@@ -28,7 +32,9 @@ public class GlobalExceptionHandler {
         return buildErrorResponse(HttpStatus.CONFLICT, ex.getMessage());
     }
 
-    /** Handles invalid request fields and validation failures. */
+    /**
+     * Handles invalid request fields and validation failures.
+     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> handleValidationErrors(
             MethodArgumentNotValidException ex) {
@@ -39,20 +45,22 @@ public class GlobalExceptionHandler {
                 errors.put(error.getField(), error.getDefaultMessage()));
 
         return ResponseEntity.badRequest().body(Map.of(
-                "timestamp", LocalDateTime.now(),
+                "timestamp", Instant.now(),
                 "status", HttpStatus.BAD_REQUEST.value(),
                 "error", "Validation Failed",
                 "messages", errors
         ));
     }
 
-    /** Builds a consistent API error response. */
+    /**
+     * Builds a consistent API error response.
+     */
     private ResponseEntity<Map<String, Object>> buildErrorResponse(
             HttpStatus status, String message) {
 
         Map<String, Object> error = new HashMap<>();
 
-        error.put("timestamp", LocalDateTime.now());
+        error.put("timestamp", Instant.now());
         error.put("status", status.value());
         error.put("error", status.getReasonPhrase());
         error.put("message", message);

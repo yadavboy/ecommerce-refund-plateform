@@ -5,7 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,8 +32,30 @@ public class Order {
     @Column(nullable = false, length = 30)
     private OrderStatus status;
 
-    @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    /**
+     * Records when the order was initially created.
+     */
+    @Column(nullable = false, updatable = false,
+            columnDefinition = "TIMESTAMP(6)")
+    private Instant orderCreatedAt;
+
+    /**
+     * Records when the order was confirmed after successful payment.
+     */
+    @Column(columnDefinition = "TIMESTAMP(6)")
+    private Instant orderConfirmedAt;
+
+    /**
+     * Records when the order was cancelled.
+     */
+    @Column(columnDefinition = "TIMESTAMP(6)")
+    private Instant orderCancelledAt;
+
+    /**
+     * Records when the order was successfully completed.
+     */
+    @Column(columnDefinition = "TIMESTAMP(6)")
+    private Instant orderCompletedAt;
 
     @OneToMany(
             mappedBy = "order",
@@ -43,17 +65,21 @@ public class Order {
     @Builder.Default
     private List<OrderItem> orderItems = new ArrayList<>();
 
-    /** Sets default order status and creation timestamp. */
+    /**
+     * Sets default order status and creation timestamp.
+     */
     @PrePersist
     public void prePersist() {
-        this.createdAt = LocalDateTime.now();
+        this.orderCreatedAt = Instant.now();
 
         if (this.status == null) {
             this.status = OrderStatus.CREATED;
         }
     }
 
-    /** Adds an item and maintains the bidirectional relationship. */
+    /**
+     * Adds an item and maintains the bidirectional relationship.
+     */
     public void addOrderItem(OrderItem item) {
         orderItems.add(item);
         item.setOrder(this);

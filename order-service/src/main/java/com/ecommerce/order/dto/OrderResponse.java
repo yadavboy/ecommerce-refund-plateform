@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 import java.util.List;
 
 @Getter
@@ -13,10 +13,21 @@ import java.util.List;
 public class OrderResponse {
 
     private Long orderId;
+
     private Long memberId;
+
     private BigDecimal totalAmount;
+
     private OrderStatus status;
-    private LocalDateTime createdAt;
+
+    private Instant orderCreatedAt;
+
+    private Instant orderConfirmedAt;
+
+    private Instant orderCancelledAt;
+
+    private Instant orderCompletedAt;
+
     private List<OrderItemResponse> items;
 
     @Getter
@@ -24,9 +35,13 @@ public class OrderResponse {
     public static class OrderItemResponse {
 
         private Long productId;
+
         private String productName;
+
         private Integer quantity;
+
         private BigDecimal unitPrice;
+
         private BigDecimal subTotal;
     }
 }

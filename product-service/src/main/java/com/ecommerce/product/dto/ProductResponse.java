@@ -5,7 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.math.BigDecimal;
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 @Getter
 @Builder
@@ -17,6 +17,7 @@ public class ProductResponse {
     private BigDecimal price;
     private Integer availableQuantity;
     private ProductStatus status;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
+
+    private Instant productCreatedAt;
+    private Instant productUpdatedAt;
 }
