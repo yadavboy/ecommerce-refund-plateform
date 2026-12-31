@@ -4,15 +4,17 @@ import com.ecommerce.payment.entity.OutboxEvent;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
+import java.util.Optional;
 
-/**
- * Provides database operations for pending Kafka events.
- */
 public interface OutboxEventRepository
         extends JpaRepository<OutboxEvent, Long> {
 
-    /**
-     * Retrieves unpublished events in creation order.
-     */
     List<OutboxEvent> findTop50ByStatusOrderByCreatedAtAsc(String status);
+
+    Optional<OutboxEvent> findByEventId(String eventId);
+
+    boolean existsByAggregateIdAndEventType(
+            Long aggregateId,
+            String eventType
+    );
 }

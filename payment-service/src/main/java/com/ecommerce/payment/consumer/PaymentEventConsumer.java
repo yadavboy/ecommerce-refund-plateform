@@ -1,96 +1,199 @@
 package com.ecommerce.payment.consumer;
 
 import com.ecommerce.payment.dto.PaymentEvent;
+import com.ecommerce.payment.entity.OutboxEvent;
 import com.ecommerce.payment.entity.Payment;
+import com.ecommerce.payment.entity.ProcessedEvent;
 import com.ecommerce.payment.enums.PaymentStatus;
-import com.ecommerce.payment.producer.PaymentEventProducer;
+import com.ecommerce.payment.repository.OutboxEventRepository;
 import com.ecommerce.payment.repository.PaymentRepository;
-
+import com.ecommerce.payment.repository.ProcessedEventRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
+/**
+ * Consumes payment requests and processes them idempotently.
+ */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class PaymentEventConsumer {
 
     private final PaymentRepository paymentRepository;
-    private final PaymentEventProducer paymentEventProducer;
+    private final ProcessedEventRepository processedEventRepository;
+    private final OutboxEventRepository outboxEventRepository;
+    private final ObjectMapper objectMapper;
 
     private static final BigDecimal PAYMENT_LIMIT =
             new BigDecimal("100000");
 
-    /** Consumes payment requests and processes the payment. */
+    /**
+     * Consumes payment requests and prevents duplicate event processing.
+     */
     @KafkaListener(
             topics = "${app.kafka.topics.payment-requested}",
             groupId = "payment-processor-group"
     )
+    @Transactional
     public void processPayment(PaymentEvent event) {
 
-        log.info("Received payment request: {}", event.getPaymentId());
+        log.info(
+                "Received payment request. EventId={}, PaymentId={}",
+                event.getEventId(),
+                event.getPaymentId()
+        );
 
-        Payment payment = paymentRepository.findById(event.getPaymentId())
-                .orElseThrow(() -> new IllegalStateException(
-                        "Payment not found: " + event.getPaymentId()));
+        // Step 1: Validate event identity.
+        if (event.getEventId() == null || event.getEventId().isBlank()) {
+            throw new IllegalArgumentException(
+                    "Payment event must contain a valid eventId"
+            );
+        }
 
-        // Ignore duplicate deliveries after a terminal result.
-        if (payment.getStatus() == PaymentStatus.SUCCESS
-                || payment.getStatus() == PaymentStatus.FAILED) {
+        // Step 2: Check whether the event was already processed.
+        if (processedEventRepository.existsByEventId(event.getEventId())) {
 
-            log.info("Payment already processed: {}", payment.getPaymentId());
+            log.info(
+                    "Duplicate payment event ignored. EventId={}",
+                    event.getEventId()
+            );
+
             return;
         }
 
-        payment.setStatus(PaymentStatus.PROCESSING);
-        paymentRepository.saveAndFlush(payment);
+        // Step 3: Retrieve payment.
+        Payment payment = paymentRepository.findById(event.getPaymentId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Payment not found: " + event.getPaymentId()
+                ));
 
-        // Simulate payment gateway response.
+        // Step 4: Additional protection against already completed payments.
+        if (payment.getStatus() == PaymentStatus.SUCCESS
+                || payment.getStatus() == PaymentStatus.FAILED) {
+
+            log.info(
+                    "Payment already completed. PaymentId={}, Status={}",
+                    payment.getPaymentId(),
+                    payment.getStatus()
+            );
+
+            // Record this event so the same event is not repeatedly checked.
+            saveProcessedEvent(event);
+
+            return;
+        }
+
+        // Step 5: Simulate payment gateway response.
         if (payment.getAmount().compareTo(PAYMENT_LIMIT) < 0) {
 
             payment.setStatus(PaymentStatus.SUCCESS);
+
             payment.setTransactionReference(
-                    "TXN-" + UUID.randomUUID());
+                    "TXN-" + UUID.randomUUID()
+            );
 
             payment.setFailureReason(null);
 
         } else {
 
             payment.setStatus(PaymentStatus.FAILED);
+
             payment.setFailureReason(
-                    "Payment rejected by simulated gateway");
+                    "Payment rejected by simulated gateway"
+            );
         }
 
-        Payment updatedPayment = paymentRepository.saveAndFlush(payment);
+        paymentRepository.save(payment);
 
-        PaymentEvent resultEvent = PaymentEvent.builder()
-                .paymentId(updatedPayment.getPaymentId())
-                .orderId(updatedPayment.getOrderId())
-                .memberId(updatedPayment.getMemberId())
-                .amount(updatedPayment.getAmount())
-                .paymentMethod(updatedPayment.getPaymentMethod())
-                .status(updatedPayment.getStatus())
-                .failureReason(updatedPayment.getFailureReason())
-                .eventTime(java.time.LocalDateTime.now())
-                .build();
+        // Step 6: Save processed event ID.
+        saveProcessedEvent(event);
 
-        // Publish the final payment result.
-        if (updatedPayment.getStatus() == PaymentStatus.SUCCESS) {
-            paymentEventProducer.publishPaymentCompleted(resultEvent);
-        } else {
-            paymentEventProducer.publishPaymentFailed(resultEvent);
-        }
+        // Step 7: Create payment result event in Outbox.
+        savePaymentResultOutboxEvent(payment);
 
         log.info(
-                "Payment processed. PaymentId={}, Status={}",
-                updatedPayment.getPaymentId(),
-                updatedPayment.getStatus()
+                "Payment processed successfully. PaymentId={}, Status={}, EventId={}",
+                payment.getPaymentId(),
+                payment.getStatus(),
+                event.getEventId()
         );
+    }
+
+    /**
+     * Persists the successfully processed event identifier.
+     */
+    private void saveProcessedEvent(PaymentEvent event) {
+
+        ProcessedEvent processedEvent = ProcessedEvent.builder()
+                .eventId(event.getEventId())
+                .eventType("PAYMENT_REQUESTED")
+                .aggregateId(event.getPaymentId())
+                .processedAt(LocalDateTime.now())
+                .build();
+
+        processedEventRepository.save(processedEvent);
+    }
+
+    /**
+     * Creates an Outbox record for the final payment result.
+     */
+    private void savePaymentResultOutboxEvent(Payment payment) {
+
+        boolean successful =
+                payment.getStatus() == PaymentStatus.SUCCESS;
+
+        String eventType = successful
+                ? "PAYMENT_COMPLETED"
+                : "PAYMENT_FAILED";
+
+        String topic = successful
+                ? "payment-completed"
+                : "payment-failed";
+
+        PaymentEvent resultEvent = PaymentEvent.builder()
+                .eventId(UUID.randomUUID().toString())
+                .paymentId(payment.getPaymentId())
+                .orderId(payment.getOrderId())
+                .memberId(payment.getMemberId())
+                .amount(payment.getAmount())
+                .paymentMethod(payment.getPaymentMethod())
+                .status(payment.getStatus())
+                .failureReason(payment.getFailureReason())
+                .eventTime(LocalDateTime.now())
+                .build();
+
+        String payload;
+
+        try {
+            payload = objectMapper.writeValueAsString(resultEvent);
+
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException(
+                    "Unable to serialize payment result event",
+                    ex
+            );
+        }
+
+        OutboxEvent outboxEvent = OutboxEvent.builder()
+                .eventId(resultEvent.getEventId())
+                .aggregateType("PAYMENT")
+                .aggregateId(payment.getPaymentId())
+                .eventType(eventType)
+                .topic(topic)
+                .payload(payload)
+                .status("NEW")
+                .retryCount(0)
+                .build();
+
+        outboxEventRepository.save(outboxEvent);
     }
 }

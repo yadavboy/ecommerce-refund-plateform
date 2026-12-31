@@ -5,28 +5,28 @@ import com.ecommerce.payment.dto.OrderClientResponse;
 import com.ecommerce.payment.dto.PaymentEvent;
 import com.ecommerce.payment.dto.PaymentRequest;
 import com.ecommerce.payment.dto.PaymentResponse;
+import com.ecommerce.payment.entity.OutboxEvent;
 import com.ecommerce.payment.entity.Payment;
 import com.ecommerce.payment.enums.OrderStatus;
 import com.ecommerce.payment.enums.PaymentStatus;
 import com.ecommerce.payment.exception.DuplicatePaymentException;
 import com.ecommerce.payment.exception.InvalidPaymentException;
 import com.ecommerce.payment.exception.PaymentNotFoundException;
-import com.ecommerce.payment.producer.PaymentEventProducer;
+import com.ecommerce.payment.repository.OutboxEventRepository;
 import com.ecommerce.payment.repository.PaymentRepository;
 import com.ecommerce.payment.service.PaymentService;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import feign.FeignException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
-import com.ecommerce.payment.entity.OutboxEvent;
-import com.ecommerce.payment.repository.OutboxEventRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -35,7 +35,6 @@ public class PaymentServiceImpl implements PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final OrderServiceClient orderServiceClient;
-    private final PaymentEventProducer paymentEventProducer;
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
 
@@ -92,10 +91,21 @@ public class PaymentServiceImpl implements PaymentService {
                 .status(PaymentStatus.PENDING)
                 .build();
 
-        payment = paymentRepository.saveAndFlush(payment);
+        try {
+            payment = paymentRepository.saveAndFlush(payment);
 
-        // Step 4: Build payment event.
+        } catch (DataIntegrityViolationException ex) {
+            // Database unique constraint protects concurrent requests.
+            throw new DuplicatePaymentException(
+                    "Payment already exists for order: " + request.getOrderId());
+        }
+
+        // Step 4: Generate unique event ID.
+        String eventId = UUID.randomUUID().toString();
+
+        // Step 5: Build payment event.
         PaymentEvent event = PaymentEvent.builder()
+                .eventId(eventId)
                 .paymentId(payment.getPaymentId())
                 .orderId(payment.getOrderId())
                 .memberId(payment.getMemberId())
@@ -105,7 +115,7 @@ public class PaymentServiceImpl implements PaymentService {
                 .eventTime(LocalDateTime.now())
                 .build();
 
-        // Step 5: Serialize event into JSON.
+        // Step 6: Serialize event into JSON.
         String payload;
 
         try {
@@ -116,8 +126,9 @@ public class PaymentServiceImpl implements PaymentService {
                     "Unable to serialize payment event", ex);
         }
 
-        // Step 6: Save event in Outbox table.
+        // Step 7: Save event in Outbox table.
         OutboxEvent outboxEvent = OutboxEvent.builder()
+                .eventId(eventId)
                 .aggregateType("PAYMENT")
                 .aggregateId(payment.getPaymentId())
                 .eventType("PAYMENT_REQUESTED")
@@ -127,19 +138,31 @@ public class PaymentServiceImpl implements PaymentService {
                 .retryCount(0)
                 .build();
 
-        outboxEventRepository.save(outboxEvent);
+        try {
+            outboxEventRepository.saveAndFlush(outboxEvent);
+
+        } catch (DataIntegrityViolationException ex) {
+            // Prevent duplicate Outbox event creation.
+            throw new IllegalStateException(
+                    "Duplicate Outbox event for payment: "
+                            + payment.getPaymentId(), ex);
+        }
 
         log.info(
-                "Payment and Outbox event saved successfully. PaymentId={}, OrderId={}",
+                "Payment and Outbox event saved successfully. "
+                        + "PaymentId={}, OrderId={}, EventId={}",
                 payment.getPaymentId(),
-                payment.getOrderId()
+                payment.getOrderId(),
+                eventId
         );
 
-        // Step 7: Return response. Kafka publishing happens asynchronously.
+        // Step 8: Return response. OutboxPublisher publishes asynchronously.
         return mapToResponse(payment);
     }
 
-    /** Retrieves payment details using payment ID. */
+    /**
+     * Retrieves payment details using payment ID.
+     */
     @Override
     public PaymentResponse getPayment(Long paymentId) {
 
@@ -150,7 +173,9 @@ public class PaymentServiceImpl implements PaymentService {
         return mapToResponse(payment);
     }
 
-    /** Retrieves payment details using order ID. */
+    /**
+     * Retrieves payment details using order ID.
+     */
     @Override
     public PaymentResponse getPaymentByOrderId(Long orderId) {
 
@@ -161,7 +186,9 @@ public class PaymentServiceImpl implements PaymentService {
         return mapToResponse(payment);
     }
 
-    /** Retrieves payment history for a member. */
+    /**
+     * Retrieves payment history for a member.
+     */
     @Override
     public List<PaymentResponse> getPaymentsByMemberId(Long memberId) {
 
@@ -171,7 +198,9 @@ public class PaymentServiceImpl implements PaymentService {
                 .toList();
     }
 
-    /** Converts Payment entity into PaymentResponse DTO. */
+    /**
+     * Converts Payment entity into PaymentResponse DTO.
+     */
     private PaymentResponse mapToResponse(Payment payment) {
 
         return PaymentResponse.builder()
