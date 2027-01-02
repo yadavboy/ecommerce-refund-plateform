@@ -1,3 +1,4 @@
+
 package com.ecommerce.payment.consumer;
 
 import com.ecommerce.payment.dto.PaymentEvent;
@@ -12,6 +13,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,8 +35,8 @@ public class PaymentEventConsumer {
     private final OutboxEventRepository outboxEventRepository;
     private final ObjectMapper objectMapper;
 
-    private static final BigDecimal PAYMENT_LIMIT =
-            new BigDecimal("100000");
+    @Value("${payment.gateway.failure-threshold}")
+    private BigDecimal paymentFailureThreshold;
 
     /**
      * Consumes payment requests and prevents duplicate event processing.
@@ -86,37 +88,41 @@ public class PaymentEventConsumer {
                     payment.getStatus()
             );
 
-            // Record this event so the same event is not repeatedly checked.
             saveProcessedEvent(event);
-
             return;
         }
 
         // Step 5: Simulate payment gateway response.
         Instant paymentResultTime = Instant.now();
 
-        if (payment.getAmount().compareTo(PAYMENT_LIMIT) < 0) {
+        log.info(
+                "Gateway check: paymentAmount={}, failureThreshold={}",
+                payment.getAmount(),
+                paymentFailureThreshold
+        );
 
+        if (payment.getAmount().compareTo(paymentFailureThreshold) >= 0) {
+
+            // Amount >= configured threshold: Payment FAILED.
+            payment.setStatus(PaymentStatus.FAILED);
+            payment.setFailureReason(
+                    "Payment rejected by simulated gateway"
+            );
+
+            payment.setPaymentFailedAt(paymentResultTime);
+            payment.setPaymentCompletedAt(null);
+
+        } else {
+
+            // Amount < configured threshold: Payment SUCCESS.
             payment.setStatus(PaymentStatus.SUCCESS);
             payment.setTransactionReference(
                     "TXN-" + UUID.randomUUID()
             );
             payment.setFailureReason(null);
 
-            // Record the successful payment completion time.
             payment.setPaymentCompletedAt(paymentResultTime);
             payment.setPaymentFailedAt(null);
-
-        } else {
-
-            payment.setStatus(PaymentStatus.FAILED);
-            payment.setFailureReason(
-                    "Payment rejected by simulated gateway"
-            );
-
-            // Record the payment failure time.
-            payment.setPaymentFailedAt(paymentResultTime);
-            payment.setPaymentCompletedAt(null);
         }
 
         paymentRepository.save(payment);
@@ -144,7 +150,7 @@ public class PaymentEventConsumer {
                 .eventId(event.getEventId())
                 .eventType("PAYMENT_REQUESTED")
                 .aggregateId(event.getPaymentId())
-                .processedAt(java.time.Instant.now())
+                .processedAt(Instant.now())
                 .build();
 
         processedEventRepository.save(processedEvent);

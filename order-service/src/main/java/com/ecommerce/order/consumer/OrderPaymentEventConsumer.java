@@ -4,6 +4,7 @@ import com.ecommerce.order.dto.PaymentEvent;
 import com.ecommerce.order.entity.Order;
 import com.ecommerce.order.enums.OrderStatus;
 import com.ecommerce.order.repository.OrderRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -18,6 +19,7 @@ import java.time.Instant;
 public class OrderPaymentEventConsumer {
 
     private final OrderRepository orderRepository;
+    private final ObjectMapper objectMapper;
 
     /**
      * Handles successful payment events and confirms the order.
@@ -27,11 +29,25 @@ public class OrderPaymentEventConsumer {
             groupId = "order-payment-result-group"
     )
     @Transactional
-    public void handlePaymentCompleted(PaymentEvent event) {
+    public void handlePaymentCompleted(String message) {
 
-        log.info("Received payment-completed event: {}", event);
+        try {
+            PaymentEvent event =
+                    objectMapper.readValue(message, PaymentEvent.class);
 
-        updateOrderStatus(event, OrderStatus.CONFIRMED);
+            log.info("Received payment-completed event: {}", event);
+
+            updateOrderStatus(event, OrderStatus.CONFIRMED);
+
+        } catch (Exception exception) {
+            log.error("Failed to process payment-completed event: {}",
+                    message, exception);
+
+            throw new IllegalStateException(
+                    "Payment completed event processing failed",
+                    exception
+            );
+        }
     }
 
     /**
@@ -42,11 +58,25 @@ public class OrderPaymentEventConsumer {
             groupId = "order-payment-result-group"
     )
     @Transactional
-    public void handlePaymentFailed(PaymentEvent event) {
+    public void handlePaymentFailed(String message) {
 
-        log.info("Received payment-failed event: {}", event);
+        try {
+            PaymentEvent event =
+                    objectMapper.readValue(message, PaymentEvent.class);
 
-        updateOrderStatus(event, OrderStatus.CANCELLED);
+            log.info("Received payment-failed event: {}", event);
+
+            updateOrderStatus(event, OrderStatus.CANCELLED);
+
+        } catch (Exception exception) {
+            log.error("Failed to process payment-failed event: {}",
+                    message, exception);
+
+            throw new IllegalStateException(
+                    "Payment failed event processing failed",
+                    exception
+            );
+        }
     }
 
     /**

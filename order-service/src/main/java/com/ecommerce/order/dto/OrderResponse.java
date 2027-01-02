@@ -18,6 +18,8 @@ public class OrderResponse {
 
     private BigDecimal totalAmount;
 
+    private BigDecimal refundedAmount;
+
     private OrderStatus status;
 
     private Instant orderCreatedAt;

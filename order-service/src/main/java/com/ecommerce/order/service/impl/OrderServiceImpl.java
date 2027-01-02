@@ -12,6 +12,7 @@ import com.ecommerce.order.enums.OrderStatus;
 import com.ecommerce.order.exception.InvalidOrderException;
 import com.ecommerce.order.exception.OrderNotFoundException;
 import com.ecommerce.order.exception.ServiceCommunicationException;
+import com.ecommerce.order.mapper.OrderMapper;
 import com.ecommerce.order.repository.OrderRepository;
 import com.ecommerce.order.service.OrderService;
 import feign.FeignException;
@@ -31,6 +32,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final MemberServiceClient memberServiceClient;
     private final ProductServiceClient productServiceClient;
+    private final OrderMapper orderMapper;
 
     /**
      * Creates an order after validating member and product details.
@@ -45,7 +47,8 @@ public class OrderServiceImpl implements OrderService {
 
             if (!Boolean.TRUE.equals(memberValid)) {
                 throw new InvalidOrderException(
-                        "Member is inactive or not eligible to place an order");
+                        "Member is inactive or not eligible to place an order"
+                );
             }
 
             // Prevent duplicate product entries in the same order.
@@ -54,6 +57,7 @@ public class OrderServiceImpl implements OrderService {
             Order order = Order.builder()
                     .memberId(request.getMemberId())
                     .totalAmount(BigDecimal.ZERO)
+                    .refundedAmount(BigDecimal.ZERO)
                     .status(OrderStatus.CREATED)
                     .build();
 
@@ -63,7 +67,8 @@ public class OrderServiceImpl implements OrderService {
 
                 if (!productIds.add(itemRequest.getProductId())) {
                     throw new InvalidOrderException(
-                            "Duplicate product ID: " + itemRequest.getProductId());
+                            "Duplicate product ID: " + itemRequest.getProductId()
+                    );
                 }
 
                 // Retrieve product details.
@@ -73,27 +78,31 @@ public class OrderServiceImpl implements OrderService {
                 if (product == null || product.getPrice() == null) {
                     throw new InvalidOrderException(
                             "Invalid product details for ID: "
-                                    + itemRequest.getProductId());
+                                    + itemRequest.getProductId()
+                    );
                 }
 
                 // Check product status.
                 if (!"ACTIVE".equalsIgnoreCase(product.getStatus())) {
                     throw new InvalidOrderException(
-                            "Product is not active: " + product.getProductId());
+                            "Product is not active: " + product.getProductId()
+                    );
                 }
 
                 // Check available quantity.
                 Boolean available = productServiceClient.checkAvailability(
                         itemRequest.getProductId(),
-                        itemRequest.getQuantity());
+                        itemRequest.getQuantity()
+                );
 
                 if (!Boolean.TRUE.equals(available)) {
                     throw new InvalidOrderException(
                             "Insufficient stock for product: "
-                                    + product.getProductName());
+                                    + product.getProductName()
+                    );
                 }
 
-                // Calculate item subtotal using the actual product price.
+                // Calculate item subtotal using actual product price.
                 BigDecimal subTotal = product.getPrice()
                         .multiply(BigDecimal.valueOf(itemRequest.getQuantity()));
 
@@ -115,12 +124,13 @@ public class OrderServiceImpl implements OrderService {
             // Save order and its items together.
             Order savedOrder = orderRepository.save(order);
 
-            return mapToResponse(savedOrder);
+            return orderMapper.toResponse(savedOrder);
 
         } catch (FeignException ex) {
             throw new ServiceCommunicationException(
                     "Unable to communicate with Member or Product Service. "
-                            + "Please try again later.");
+                            + "Please try again later."
+            );
         }
     }
 
@@ -134,7 +144,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
 
-        return mapToResponse(order);
+        return orderMapper.toResponse(order);
     }
 
     /**
@@ -144,40 +154,9 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public List<OrderResponse> getOrdersByMember(Long memberId) {
 
-        // Keeps the JPA session open while mapping lazy-loaded order items.
         return orderRepository.findByMemberId(memberId)
                 .stream()
-                .map(this::mapToResponse)
+                .map(orderMapper::toResponse)
                 .toList();
-    }
-
-    /**
-     * Converts an order entity into its response DTO.
-     */
-    private OrderResponse mapToResponse(Order order) {
-
-        List<OrderResponse.OrderItemResponse> items =
-                order.getOrderItems()
-                        .stream()
-                        .map(item -> OrderResponse.OrderItemResponse.builder()
-                                .productId(item.getProductId())
-                                .productName(item.getProductName())
-                                .quantity(item.getQuantity())
-                                .unitPrice(item.getUnitPrice())
-                                .subTotal(item.getSubTotal())
-                                .build())
-                        .toList();
-
-        return OrderResponse.builder()
-                .orderId(order.getOrderId())
-                .memberId(order.getMemberId())
-                .totalAmount(order.getTotalAmount())
-                .status(order.getStatus())
-                .orderCreatedAt(order.getOrderCreatedAt())
-                .orderConfirmedAt(order.getOrderConfirmedAt())
-                .orderCancelledAt(order.getOrderCancelledAt())
-                .orderCompletedAt(order.getOrderCompletedAt())
-                .items(items)
-                .build();
     }
 }
