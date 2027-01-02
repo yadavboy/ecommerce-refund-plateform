@@ -1,0 +1,34 @@
+package com.ecommerce.refund.config;
+
+import org.apache.kafka.clients.admin.NewTopic;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.kafka.config.TopicBuilder;
+
+@Configuration
+public class KafkaTopicConfig {
+
+    @Bean
+    public NewTopic refundRequestedTopic() {
+        return TopicBuilder.name("refund-requested")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic refundCompletedTopic() {
+        return TopicBuilder.name("refund-completed")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+
+    @Bean
+    public NewTopic refundFailedTopic() {
+        return TopicBuilder.name("refund-failed")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
+}

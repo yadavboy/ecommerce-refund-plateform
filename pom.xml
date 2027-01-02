@@ -28,6 +28,7 @@
         <module>product-service</module>
         <module>order-service</module>
         <module>payment-service</module>
+        <module>refund-service</module>
     </modules>
 
     <!-- Spring Boot dependency version management -->
